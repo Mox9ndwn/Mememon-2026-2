@@ -8,10 +8,16 @@ import units.GameUnit
 import observer.{Observer, Subject}
 import player.Player
 import scala.collection.mutable.ListBuffer
+import factory.{CharacterFactory, ConcreteCharacterFactory, ItemFactory, ConcreteItemFactory}
+import scala.util.Random
 
 
-/** Manages the overarching game flow, turn scheduling, action delegation, and game over status */
-class GameController extends Observer:
+/** Manages the overarching game flow, turn scheduling, action delegation, and game over status.
+ * Acts as a client to CharacterFactory and ItemFactory. */
+class GameController(
+                      val characterFactory: CharacterFactory = new ConcreteCharacterFactory(),
+                      val itemFactory: ItemFactory = new ConcreteItemFactory()
+                    ) extends Observer:
 
   private val scheduler = new TurnScheduler()
   private val _players: ListBuffer[Player] = ListBuffer()
@@ -27,6 +33,21 @@ class GameController extends Observer:
 
   /** Returns an immutable list of units currently in the game */
   def units: List[GameUnit] = scheduler.units
+
+  /** Initialises a game setup with two players and randomly generated teams and resources */
+  def initRandomGame(player1Name: String = "Player 1", player2Name: String = "Player 2", teamSize: Int = 3, random: Random = new Random()): (Player, Player) =
+    resetGame()
+    val p1 = new Player(player1Name)
+    val p2 = new Player(player2Name)
+    
+    for _ <- 1 to teamSize do
+      p1.addUnit(characterFactory.createRandomCharacter(random))
+      p2.addUnit(characterFactory.createRandomCharacter(random))
+      
+    addPlayer(p1)
+    addPlayer(p2)
+
+    (p1, p2)
 
   /** Adds a player to the game, registers all their units to the scheduler, and observes the player */
   def addPlayer(player: Player): Unit =
@@ -58,7 +79,7 @@ class GameController extends Observer:
       while scheduler.currentTurnUnit.isEmpty && units.nonEmpty do
         scheduler.increaseAllActionBars(1)
       scheduler.currentTurnUnit
-  
+
 
   /** Returns all available actions for a specific unit */
   def availableActions(unit: GameUnit): List[Action] =
@@ -70,7 +91,7 @@ class GameController extends Observer:
       _lastErrorMessage = Some("Action cannot be performed because the game is over")
       false
     else
-      try 
+      try
         source.doAction(action, target)
         _lastErrorMessage = None
         // Check if any player's team has been defeated after the action
@@ -89,7 +110,7 @@ class GameController extends Observer:
         _isGameOver = true
         _gameOverMessage = Some(s"Game Over: Player '${player.name}' has been defeated!")
       case _ => ()
-  
+
   /** Resets the game to its initial empty state */
   def resetGame(): Unit =
     _lastErrorMessage = None

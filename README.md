@@ -94,3 +94,34 @@ El GameController funciona como el director del juego.
 **Daño no negativo:** Si la defensa de una unidad es mayor que el ataque recibido, el daño efectivo se ajusta a 0 en lugar de curar a la unidad.
 **Topes de vida y maná:** Al recibir curaciones o cambios de estadísticas, la vida y el maná nunca pueden sobrepasar el máximo de la unidad ni bajar de 0.
 **Actualización de posición al moverse:** Al moverse a un nuevo panel vecino, la unidad se desvincula automáticamente del panel anterior para mantener la coherencia del mapa.
+
+
+
+------
+
+
+
+## Tarea 3: Patrones Observer y Factory, Finalización y Generación Aleatoria
+
+En la tercera y última tarea se implementó el fin del juego, mediante notificaciones y la creación estandarizada de entidades a través de fábricas.
+
+### 1. Detección del fin del juego (Patrón Observer)
+Para que el controlador se enterase en tiempo real cuando un equipo es derrotado sin necesidad de chequeos manuales constantes acoplados a la lógica de ataque, se hizo uso del patrón Observer:
+**Subject / AbstractSubject:** Trait y clase base abstracta que gestionan la lista de observadores (addObserver, removeObserver, notifyObserver).
+**Player como "Subject":** Cada jugador extiende AbstractSubject. Posee el método checkDefeat() que verifica si todas sus unidades están derrotadas (isDefeated). Si es así, notifica automáticamente a sus observadores.
+**GameController como Observer:** Implementa la interfaz original Observer. Al agregar un jugador a la partida (addPlayer), el controlador se suscribe como su observador. Cuando recibe el evento en update(subject), cambia su estado a "isGameOver = true" y genera un mensaje especial de victoria/derrota (gameOverMessage), impidiendo que continúen los turnos o se realicen nuevas acciones.
+
+### 2. Creación de Entidades e Ítems (Patrón Factory)
+Para independizar la instanciación de objetos de la lógica de combate y facilitar la creación de contenido, se aplicó el patrón Factory:
+**ItemFactory (ConcreteItemFactory):** Encargada de instanciar armas (Sword, Dagger, Bow, Wand, Staff) y pociones (HealingPotion, ManaPotion) con atributos preconfigurados y balanceados. Además, incluye métodos como createRandomWeapon y createRandomPotion.
+**CharacterFactory (ConcreteCharacterFactory):** Actúa como cliente de ItemFactory. Crea personajes (Knight, Archer, Thief, BlackMage, WhiteMage) y enemigos (Enemy), entregándoles su arma correspondiente equipada y sus acciones por defecto (Attack, Move y hechizos característicos). También incluye createRandomCharacter.
+
+### 3. Clientes de las Fábricas e Inicialización Aleatoria
+**GameController como Cliente:** El controlador recibe instancias de CharacterFactory e ItemFactory (con valores por defecto en su constructor).
+**initRandomGame:** Método implementado en GameController que reinicia el estado y genera automáticamente dos bandos (Player) con una cantidad configurable de unidades generadas al azar mediante las fábricas, dejándolos listos para combatir.
+
+#### Decisiones de Diseño y Funcionales:
+**Inyección de Random para testing deterministas:** Para la generación aleatoria de bandos y recursos (initRandomGame), se utilizó la librería scala.util.Random. Como decisión de diseño, los métodos de creación aleatoria en las fábricas y el controlador reciben una instancia opcional de Random. Esto permite un comportamiento aleatorio en el juego normal, pero facilita pruebas unitarias deterministas y reproducibles al pasar semillas fijas (new Random(42)).
+**Auto-ensamblado completo en CharacterFactory:** Las fábricas entregan personajes listos para combatir, equipándoles un arma válida mediante ItemFactory y asignando sus acciones base (Attack, Move, hechizos) al ser creados.
+**Inyección de dependencias en GameController:** El controlador acepta fábricas personalizadas por constructor con implementaciones por defecto, facilitando pruebas con mocks sin romper la compatibilidad de instanciación previa.
+**Protección defensiva tras isGameOver:** Al finalizar el juego, nextTurn() y performAction() bloquean cualquier interacción posterior de forma segura para evitar inconsistencias tras la victoria de un equipo.
